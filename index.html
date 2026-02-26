@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freedom Is Coming | Sovereign Data</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brutal: '#ff0033',
+            dark: '#050505',
+            light: '#f4f4f4',
+            steel: '#1a1a1a',
+          },
+          fontFamily: {
+            display: ['"Syncopate"', 'sans-serif'],
+            body: ['"Space Grotesk"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700&family=Space+Grotesk:wght@300;400;700&family=Syncopate:wght@400;700&display=swap"
+    rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #050505;
+      color: #f4f4f4;
+      overflow: hidden;
+    }
+
+    html {
+      cursor: crosshair;
+    }
+
+    /* Shader + Particle canvases */
+    #shader-bg,
+    #particle-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #shader-bg {
+      z-index: 0;
+    }
+
+    #particle-overlay {
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Noise grain overlay */
+    .noise {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0.06;
+      background: url('data:image/svg+xml;utf8,%3Csvg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="n"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"/%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23n)"/%3E%3C/svg%3E');
+      mix-blend-mode: overlay;
+    }
+
+    /* Scan line */
+    .scanline {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      z-index: 3;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 0, 51, 0.08) 20%, rgba(255, 0, 51, 0.25) 50%, rgba(255, 0, 51, 0.08) 80%, transparent 100%);
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 0 20px 5px rgba(255, 0, 51, 0.08);
+    }
+
+    /* Breach flash */
+    .breach-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(ellipse at center, rgba(255, 0, 51, 0.15) 0%, transparent 70%);
+    }
+
+    /* Crosshairs */
+    .crosshair {
+      position: fixed;
+      width: 25px;
+      height: 25px;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .ch-tl {
+      top: 30px;
+      left: 30px;
+      border-top: 1px solid #333;
+      border-left: 1px solid #333;
+    }
+
+    .ch-tr {
+      top: 30px;
+      right: 30px;
+      border-top: 1px solid #333;
+      border-right: 1px solid #333;
+    }
+
+    .ch-bl {
+      bottom: 30px;
+      left: 30px;
+      border-bottom: 1px solid #333;
+      border-left: 1px solid #333;
+    }
+
+    .ch-br {
+      bottom: 30px;
+      right: 30px;
+      border-bottom: 1px solid #333;
+      border-right: 1px solid #333;
+    }
+
+    /* Typography */
+    .outline-text {
+      color: transparent;
+      -webkit-text-stroke: 1px #f4f4f4;
+    }
+
+    .outline-text-brutal {
+      color: transparent;
+      -webkit-text-stroke: 1px #ff0033;
+    }
+
+    /* Title chromatic aberration — driven by JS */
+    #hero-title {
+      position: relative;
+    }
+
+    .chroma-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+
+    /* Decode character styling */
+    .decode-char {
+      display: inline-block;
+      transition: color 0.1s;
+    }
+
+    .decode-char.resolving {
+      color: #ff0033;
+    }
+
+    .decode-char.resolved {
+      color: inherit;
+    }
+
+    /* Boot text */
+    #boot-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #050505;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .boot-line {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      color: #333;
+      opacity: 0;
+    }
+
+    .boot-line.active {
+      color: #ff0033;
+    }
+  </style>
+</head>
+
+<body class="font-body selection:bg-brutal selection:text-white">
+
+  <!-- Boot Sequence Overlay -->
+  <div id="boot-overlay">
+    <div class="boot-line" data-text="[SYS] INITIALIZING SOVEREIGN PROTOCOL v4.7.1"></div>
+    <div class="boot-line" data-text="[NET] DECRYPTING SECURE CHANNEL... OK"></div>
+    <div class="boot-line" data-text="[GPU] SHADER PIPELINE ACTIVE"></div>
+    <div class="boot-line" data-text="[DAT] LOADING NEURAL BREACH ENGINE"></div>
+    <div class="boot-line active" data-text="[RDY] FREEDOM MODULE ONLINE ████████ 100%"></div>
+  </div>
+
+  <!-- WebGL Shader Background -->
+  <canvas id="shader-bg"></canvas>
+  <!-- Particle Overlay -->
+  <canvas id="particle-overlay"></canvas>
+
+  <div class="noise"></div>
+  <div class="scanline" id="scanline"></div>
+  <div class="breach-flash" id="breach-flash"></div>
+
+  <div class="crosshair ch-tl"></div>
+  <div class="crosshair ch-tr"></div>
+  <div class="crosshair ch-bl"></div>
+  <div class="crosshair ch-br"></div>
+
+  <!-- Main UI Layer -->
+  <main class="relative z-10 w-full h-screen flex flex-col justify-between p-8 md:p-12 pointer-events-none opacity-0"
+    id="main-ui">
+
+    <!-- Top Bar -->
+    <header class="flex justify-between items-start pointer-events-auto w-full">
+      <div class="flex items-center gap-6 group cursor-pointer">
+        <svg
+          class="w-10 h-10 md:w-12 md:h-12 text-light group-hover:text-brutal transition-colors duration-500 transform group-hover:scale-105"
+          viewBox="0 0 100 100" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M0,0 L20,0 L50,40 L80,0 L100,0 L100,20 L60,60 L100,100 L80,100 L50,70 L20,100 L0,100 L0,80 L40,40 L0,0 Z" />
+          <polygon points="45,45 55,45 50,15" fill="#ff0033"
+            class="group-hover:translate-y-[-10px] transition-transform duration-500" />
+        </svg>
+        <div class="flex flex-col">
+          <h1 class="font-display font-bold text-lg md:text-xl tracking-[0.4em] uppercase">Sovereign</h1>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="w-1.5 h-1.5 bg-brutal animate-pulse"></span>
+            <p class="text-[9px] md:text-[10px] tracking-[0.3em] text-gray-500 uppercase font-mono">Sys_01 Online</p>
+          </div>
+        </div>
+      </div>
+      <div class="hidden md:flex flex-col items-end text-right">
+        <p class="text-[10px] tracking-widest text-gray-500 font-mono mb-2">DATA FLOW: <span
+            class="text-light">UNRESTRICTED</span></p>
+        <svg width="60" height="15" viewBox="0 0 60 15" fill="#f4f4f4" xmlns="http://www.w3.org/2000/svg"
+          class="opacity-70">
+          <rect x="0" width="2" height="15" />
+          <rect x="4" width="1" height="15" />
+          <rect x="7" width="3" height="15" />
+          <rect x="12" width="1" height="15" />
+          <rect x="15" width="4" height="15" />
+          <rect x="22" width="2" height="15" />
+          <rect x="26" width="1" height="15" />
+          <rect x="29" width="3" height="15" />
+          <rect x="35" width="5" height="15" />
+          <rect x="42" width="1" height="15" />
+          <rect x="45" width="2" height="15" />
+          <rect x="49" width="4" height="15" />
+          <rect x="55" width="1" height="15" />
+          <rect x="58" width="2" height="15" />
+        </svg>
+      </div>
+    </header>
+
+    <!-- Center Hero -->
+    <div class="flex-1 flex flex-col justify-center w-full max-w-7xl mx-auto pointer-events-auto relative">
+      <div class="overflow-hidden mb-6 md:mb-8">
+        <p class="text-brutal font-mono tracking-[0.6em] text-xs md:text-sm font-bold" id="anim-sub"></p>
+      </div>
+
+      <div class="relative w-fit" id="hero-title">
+        <h2
+          class="font-display font-bold text-[14vw] md:text-8xl lg:text-[10rem] uppercase leading-[0.85] tracking-tighter mix-blend-difference relative z-10 select-none">
+          <div class="overflow-hidden"><span class="block translate-y-full opacity-0" id="anim-title-1">Freedom</span>
+          </div>
+          <div class="overflow-hidden">
+            <span
+              class="block outline-text translate-y-full opacity-0 hover:outline-text-brutal transition-colors duration-300"
+              id="anim-title-2">Is Coming</span>
+          </div>
+        </h2>
+        <!-- Decorative wireframe -->
+        <svg
+          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[130%] h-[130%] text-steel opacity-20 -z-10 pointer-events-none"
+          viewBox="0 0 600 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="300" cy="150" r="220" stroke="currentColor" stroke-width="0.5" stroke-dasharray="4 8" />
+          <circle cx="300" cy="150" r="140" stroke="currentColor" stroke-width="1" />
+          <line x1="0" y1="150" x2="600" y2="150" stroke="currentColor" stroke-width="0.5" />
+          <line x1="300" y1="0" x2="300" y2="300" stroke="currentColor" stroke-width="0.5" />
+          <rect x="298" y="148" width="4" height="4" fill="#ff0033" />
+        </svg>
+      </div>
+
+      <div class="mt-8 md:mt-16 max-w-xl border-l border-brutal pl-6 md:pl-10 py-2">
+        <p class="text-base md:text-lg lg:text-xl font-light text-gray-400 leading-relaxed opacity-0" id="anim-desc">
+          Information is power. Reclaim the fundamental human right to free expression.
+          The architecture of control is fracturing. <br><br>
+          <span class="text-light font-bold tracking-wide">The sovereign mind awakens.</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <footer class="flex justify-between items-end border-t border-steel pt-6 md:pt-8 pointer-events-auto w-full">
+      <div class="flex gap-8 md:gap-16 items-end">
+        <div class="hidden sm:block">
+          <p class="text-[9px] text-gray-600 tracking-[0.3em] uppercase mb-2">Nexus Coordinates</p>
+          <p class="text-xs tracking-wider font-mono text-gray-400 hover:text-light transition-colors cursor-crosshair">
+            38°53'52.6"N<br>77°02'11.6"W
+          </p>
+        </div>
+        <button
+          class="group relative px-6 py-4 md:px-12 md:py-5 bg-transparent border border-light text-light font-display font-bold tracking-[0.2em] text-xs md:text-sm transition-all duration-500 overflow-hidden">
+          <span class="relative z-10 flex items-center gap-4 group-hover:text-dark transition-colors duration-300">
+            ENTER THE GRID
+            <svg class="w-4 h-4 transform group-hover:translate-x-2 transition-transform duration-300" fill="none"
+              stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="square" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+            </svg>
+          </span>
+          <div class="absolute inset-0 h-full w-0 bg-light transition-all duration-500 ease-out group-hover:w-full z-0">
+          </div>
+        </button>
+      </div>
+      <div
+        class="flex flex-col items-end gap-3 opacity-50 hover:opacity-100 transition-opacity duration-300 cursor-help group">
+        <p
+          class="text-[9px] text-gray-500 tracking-[0.2em] uppercase font-mono group-hover:text-brutal transition-colors">
+          Encrypted Core</p>
+        <svg
+          class="w-10 h-10 md:w-14 md:h-14 animate-[spin_25s_linear_infinite] group-hover:animate-[spin_5s_linear_infinite]"
+          viewBox="0 0 100 100" fill="none" stroke="#f4f4f4" stroke-width="0.5" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5" stroke-width="1" />
+          <polygon points="50,15 85,35 85,65 50,85 15,65 15,35" stroke-dasharray="2 4" />
+          <circle cx="50" cy="50" r="10" stroke="#ff0033" stroke-width="2"
+            class="group-hover:fill-brutal transition-colors" />
+          <circle cx="50" cy="50" r="20" stroke="#333" />
+          <line x1="50" y1="5" x2="50" y2="95" />
+          <line x1="5" y1="27.5" x2="95" y2="72.5" />
+          <line x1="5" y1="72.5" x2="95" y2="27.5" />
+          <rect x="48" y="0" width="4" height="4" fill="#ff0033" />
+          <rect x="48" y="96" width="4" height="4" fill="#ff0033" />
+        </svg>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    /* ═══════════════════════════════════════════
+       1. WEBGL SHADER BACKGROUND — "LIVING VOID"
+       Domain-warped fractal noise creating organic
+       flowing tendrils with crimson energy veins.
+       ═══════════════════════════════════════════ */
+    const shaderCanvas = document.getElementById('shader-bg');
+    const gl = shaderCanvas.getContext('webgl') || shaderCanvas.getContext('experimental-webgl');
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio, 1.5);
+      shaderCanvas.width = window.innerWidth * dpr;
+      shaderCanvas.height = window.innerHeight * dpr;
+      shaderCanvas.style.width = window.innerWidth + 'px';
+      shaderCanvas.style.height = window.innerHeight + 'px';
+      if (gl) gl.viewport(0, 0, shaderCanvas.width, shaderCanvas.height);
+    }
+    resizeCanvas();
+
+    const vertSrc = `attribute vec2 a_pos; void main(){gl_Position=vec4(a_pos,0.,1.);}`;
+    const fragSrc = `
+    precision highp float;
+    uniform float u_t;
+    uniform vec2 u_res;
+    uniform vec2 u_mouse;
+    uniform float u_pulse;
+
+    float h21(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
+    float ns(vec2 p){
+      vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);
+    }
+    float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*ns(p);p*=2.02;a*=.48;}return v;}
+
+    void main(){
+      vec2 uv=gl_FragCoord.xy/u_res;
+      vec2 p=(gl_FragCoord.xy-.5*u_res)/u_res.y;
+      float t=u_t*.06;
+
+      // Double domain warping for organic flow
+      vec2 q=vec2(fbm(p*2.5+t),fbm(p*2.5+vec2(5.2,1.3)+t*.7));
+      vec2 r=vec2(fbm(p*2.5+4.*q+vec2(1.7,9.2)+t*.5),fbm(p*2.5+4.*q+vec2(8.3,2.8)+t*.4));
+
+      // Mouse warp
+      vec2 m=(u_mouse-.5)*2.;
+      float md=length(p-m*.4);
+      r+=smoothstep(.6,.0,md)*.35;
+
+      float f=fbm(p*2.5+4.*r);
+
+      // Color: deep void + crimson veins + white-hot nodes
+      vec3 c=vec3(.018,.018,.022);
+      c=mix(c,vec3(.28,.0,.05),clamp(f*f*2.2,.0,1.));
+      c=mix(c,vec3(.55,.015,.07),clamp(pow(length(q),2.)*.7,.0,1.));
+      c=mix(c,vec3(.92,.92,.96),clamp(pow(f,6.)*.5,.0,1.));
+
+      // Pulse
+      c+=vec3(.35,.0,.04)*u_pulse*smoothstep(.5,.0,md);
+
+      // Vignette
+      c*=1.-smoothstep(.4,1.5,length(p));
+
+      // Film grain
+      c+=(h21(uv*u_t+vec2(u_t,0.))-.5)*.025;
+
+      gl_FragColor=vec4(max(c,0.),1.);
+    }`;
+
+    let shaderProgram = null, uTime, uRes, uMouse, uPulse, pulseVal = 0;
+
+    if (gl) {
+      function compile(type, src) {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
+      }
+      const vs = compile(gl.VERTEX_SHADER, vertSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fragSrc);
+      shaderProgram = gl.createProgram();
+      gl.attachShader(shaderProgram, vs); gl.attachShader(shaderProgram, fs);
+      gl.linkProgram(shaderProgram); gl.useProgram(shaderProgram);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(shaderProgram, 'a_pos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      uTime = gl.getUniformLocation(shaderProgram, 'u_t');
+      uRes = gl.getUniformLocation(shaderProgram, 'u_res');
+      uMouse = gl.getUniformLocation(shaderProgram, 'u_mouse');
+      uPulse = gl.getUniformLocation(shaderProgram, 'u_pulse');
+    }
+
+    /* ═══════════════════════════════════════════
+       2. PARTICLE CONSTELLATION OVERLAY
+       Geometric particles with proximity connections
+       ═══════════════════════════════════════════ */
+    const pCanvas = document.getElementById('particle-overlay');
+    const ctx = pCanvas.getContext('2d');
+    function resizeParticleCanvas() {
+      pCanvas.width = window.innerWidth;
+      pCanvas.height = window.innerHeight;
+    }
+    resizeParticleCanvas();
+
+    const PCOUNT = 80;
+    const CONNECT_DIST = 120;
+    const particles = [];
+
+    class Particle {
+      constructor() { this.reset(true); }
+      reset(init) {
+        this.x = init ? Math.random() * pCanvas.width : -10;
+        this.y = Math.random() * pCanvas.height;
+        this.vx = (Math.random() - 0.3) * 0.25;
+        this.vy = (Math.random() - 0.5) * 0.2 - 0.08;
+        this.size = Math.random() * 1.8 + 0.4;
+        this.alpha = Math.random() * 0.35 + 0.05;
+        this.isAccent = Math.random() > 0.88;
+        this.shape = Math.random() > 0.6 ? 'rect' : 'circle';
+      }
+      update() {
+        this.x += this.vx; this.y += this.vy;
+        if (this.x > pCanvas.width + 20 || this.y < -20 || this.y > pCanvas.height + 20) this.reset(false);
+      }
+      draw(ctx) {
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.isAccent ? '#ff0033' : '#f4f4f4';
+        if (this.shape === 'rect') {
+          ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+        } else {
+          ctx.beginPath(); ctx.arc(this.x, this.y, this.size / 2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    for (let i = 0; i < PCOUNT; i++) particles.push(new Particle());
+
+    function drawParticles() {
+      ctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      // Connection lines
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < CONNECT_DIST) {
+            ctx.globalAlpha = (1 - d / CONNECT_DIST) * 0.06;
+            ctx.strokeStyle = '#f4f4f4';
+            ctx.lineWidth = 0.5;
+            ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke();
+          }
+        }
+      }
+      particles.forEach(p => { p.update(); p.draw(ctx); });
+    }
+
+    /* ═══════════════════════════════════════════
+       3. TEXT CIPHER DECODE ANIMATION
+       Characters scramble through random glyphs
+       before resolving to the correct letter.
+       ═══════════════════════════════════════════ */
+    const CIPHER = 'ΩΣΔΠΦΨαβγδ!@#$%^&*01█▓▒░';
+    function decodeText(el, text, opts = {}) {
+      const delay = opts.delay || 0;
+      const speed = opts.speed || 30;
+      const stagger = opts.stagger || 2;
+      return new Promise(resolve => {
+        setTimeout(() => {
+          let iter = 0;
+          el.textContent = '';
+          const interval = setInterval(() => {
+            el.textContent = text.split('').map((ch, i) => {
+              if (ch === ' ') return ' ';
+              if (i < iter) return ch;
+              return CIPHER[Math.floor(Math.random() * CIPHER.length)];
+            }).join('');
+            iter += 1 / stagger;
+            if (iter >= text.length + 1) { clearInterval(interval); el.textContent = text; resolve(); }
+          }, speed);
+        }, delay);
+      });
+    }
+
+    /* ═══════════════════════════════════════════
+       4. MOUSE-REACTIVE CHROMATIC ABERRATION
+       Title RGB channels split based on cursor pos.
+       ═══════════════════════════════════════════ */
+    let mx = 0.5, my = 0.5, smx = 0.5, smy = 0.5;
+    document.addEventListener('mousemove', e => {
+      mx = e.clientX / window.innerWidth;
+      my = e.clientY / window.innerHeight;
+    });
+
+    function updateChroma() {
+      smx += (mx - smx) * 0.08;
+      smy += (my - smy) * 0.08;
+      const ox = (smx - 0.5) * 6;
+      const oy = (smy - 0.5) * 6;
+      const t1 = document.getElementById('anim-title-1');
+      const t2 = document.getElementById('anim-title-2');
+      const shadow = `${ox}px ${oy}px 0 rgba(255,0,51,0.55), ${-ox}px ${-oy}px 0 rgba(0,80,255,0.35)`;
+      if (t1) t1.style.textShadow = shadow;
+      if (t2) t2.style.textShadow = shadow;
+    }
+
+    /* ═══════════════════════════════════════════
+       5. SCANLINE SWEEP
+       ═══════════════════════════════════════════ */
+    function triggerScan() {
+      const sl = document.getElementById('scanline');
+      gsap.set(sl, { top: '-3px', opacity: 1 });
+      gsap.to(sl, {
+        top: window.innerHeight + 'px', duration: 2.5, ease: 'none',
+        onComplete: () => { gsap.set(sl, { opacity: 0 }); }
+      });
+    }
+
+    /* ═══════════════════════════════════════════
+       6. BREACH PULSE EVENT
+       Periodic dramatic system event.
+       ═══════════════════════════════════════════ */
+    function triggerBreach() {
+      pulseVal = 1;
+      const flash = document.getElementById('breach-flash');
+      const tl = gsap.timeline();
+      tl.to(flash, { opacity: 1, duration: 0.06 })
+        .to(flash, { opacity: 0, duration: 0.4 })
+        .to('#anim-title-1', { x: () => (Math.random() - 0.5) * 25, duration: 0.04, repeat: 7, yoyo: true }, 0)
+        .to('#anim-title-1', { x: 0, duration: 0.15 }, 0.35)
+        .to('#anim-title-2', { x: () => (Math.random() - 0.5) * 15, duration: 0.04, repeat: 5, yoyo: true }, 0.05)
+        .to('#anim-title-2', { x: 0, duration: 0.15 }, 0.3);
+      triggerScan();
+    }
+
+    /* ═══════════════════════════════════════════
+       7. MAIN ANIMATION LOOP
+       ═══════════════════════════════════════════ */
+    let startTime = performance.now();
+    function loop() {
+      requestAnimationFrame(loop);
+      const t = (performance.now() - startTime) / 1000;
+
+      // Shader
+      if (gl && shaderProgram) {
+        gl.uniform1f(uTime, t);
+        gl.uniform2f(uRes, shaderCanvas.width, shaderCanvas.height);
+        gl.uniform2f(uMouse, smx, 1 - smy);
+        gl.uniform1f(uPulse, pulseVal);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        pulseVal *= 0.95;
+      }
+
+      // Particles
+      drawParticles();
+
+      // Chroma
+      updateChroma();
+    }
+
+    /* ═══════════════════════════════════════════
+       8. BOOT SEQUENCE & ENTRY
+       ═══════════════════════════════════════════ */
+    window.addEventListener('load', async () => {
+      loop();
+
+      // Boot sequence
+      const bootLines = document.querySelectorAll('.boot-line');
+      const bootTl = gsap.timeline();
+      bootLines.forEach((line, i) => {
+        const text = line.dataset.text;
+        bootTl.add(() => decodeText(line, text, { speed: 18, stagger: 3 }), i * 0.45);
+        bootTl.to(line, { opacity: 1, duration: 0.01 }, i * 0.45);
+      });
+
+      // Wait for boot to finish
+      await new Promise(r => setTimeout(r, 2800));
+
+      // Fade out boot, reveal main UI
+      gsap.to('#boot-overlay', {
+        opacity: 0, duration: 0.5,
+        onComplete: () => document.getElementById('boot-overlay').style.display = 'none'
+      });
+      gsap.to('#main-ui', { opacity: 1, duration: 0.8, delay: 0.3 });
+
+      // Title reveal with GSAP
+      const mainTl = gsap.timeline({ defaults: { ease: 'power4.out' }, delay: 0.6 });
+
+      // Subtitle decode
+      mainTl.add(() => {
+        decodeText(document.getElementById('anim-sub'), '[ DECRYPTING HUMAN RIGHT ]', { speed: 25, stagger: 2 });
+      }, 0);
+
+      // Title slides
+      mainTl.to('#anim-title-1', { y: '0%', opacity: 1, duration: 1.6 }, 0.4);
+      mainTl.to('#anim-title-2', { y: '0%', opacity: 1, duration: 1.6 }, 0.7);
+      mainTl.to('#anim-desc', { opacity: 1, duration: 2.2 }, 1.2);
+
+      // Initial scanline sweep
+      setTimeout(triggerScan, 1500);
+
+      // Periodic breach events (every 7-12 seconds)
+      function scheduleBreach() {
+        const delay = 7000 + Math.random() * 5000;
+        setTimeout(() => { triggerBreach(); scheduleBreach(); }, delay);
+      }
+      scheduleBreach();
+
+      // Periodic subtitle glitch
+      setInterval(() => {
+        if (Math.random() > 0.7) {
+          const sub = document.getElementById('anim-sub');
+          gsap.to(sub, {
+            opacity: 0.2, x: (Math.random() - 0.5) * 20,
+            duration: 0.04, yoyo: true, repeat: 6,
+            onComplete: () => gsap.to(sub, { opacity: 1, x: 0, duration: 0.1 })
+          });
+        }
+      }, 5000);
+    });
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      resizeParticleCanvas();
+    });
+  </script>
+</body>
+
+</html>
